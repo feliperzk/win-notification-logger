@@ -6,9 +6,8 @@ WinNotificationLogger reads notification text that can include private data such
 
 ## Data handling
 
-- Notifications are kept only in memory.
-- The app does not write notification content to disk.
-- The app keeps at most the latest 15 notifications in the UI collection.
+- Notifications are stored locally in `%LOCALAPPDATA%\WinNotificationLogger\notifications.json`.
+- The app displays the locally stored notification history in the UI.
 - Generated build artifacts, certificates, and packages are ignored by Git.
 
 ## Distribution

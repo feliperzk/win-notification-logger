@@ -183,14 +183,14 @@ if (!$Unsigned) {
 
 if ($Install) {
     if ($Unsigned) {
-        Add-AppxPackage -Path $msixPath -ForceUpdateFromAnyVersion -AllowUnsigned
+        Add-AppxPackage -Path $msixPath -ForceUpdateFromAnyVersion -ForceApplicationShutdown -AllowUnsigned
     }
     else {
         if (!(Test-IsAdministrator)) {
             throw "MSIX assinado gerado, mas a instalacao exige confiar o certificado no Trusted Root da maquina. Abra PowerShell como Administrador e rode: .\scripts\package-msix.ps1 -Install"
         }
 
-        Add-AppxPackage -Path $msixPath -ForceUpdateFromAnyVersion
+        Add-AppxPackage -Path $msixPath -ForceUpdateFromAnyVersion -ForceApplicationShutdown
     }
 }
 

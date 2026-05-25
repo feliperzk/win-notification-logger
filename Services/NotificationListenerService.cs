@@ -9,7 +9,7 @@ public sealed class NotificationListenerService : IDisposable
     private readonly UserNotificationListener _listener = UserNotificationListener.Current;
     private bool _isListening;
 
-    public event EventHandler? NotificationAdded;
+    public event EventHandler<NotificationEntry>? NotificationAdded;
 
     public async Task<UserNotificationListenerAccessStatus> RequestAccessAsync()
     {
@@ -32,13 +32,12 @@ public sealed class NotificationListenerService : IDisposable
         _isListening = true;
     }
 
-    public async Task<IReadOnlyList<NotificationEntry>> GetActiveNotificationsAsync(int limit)
+    public async Task<IReadOnlyList<NotificationEntry>> GetActiveNotificationsAsync()
     {
         var notifications = await _listener.GetNotificationsAsync(NotificationKinds.Toast);
 
         return notifications
             .OrderByDescending(notification => notification.CreationTime)
-            .Take(limit)
             .Select(ToEntrySafely)
             .ToList();
     }
@@ -50,7 +49,22 @@ public sealed class NotificationListenerService : IDisposable
             return;
         }
 
-        NotificationAdded?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            var notification = sender.GetNotification(args.UserNotificationId);
+            NotificationAdded?.Invoke(this, ToEntrySafely(notification));
+        }
+        catch (Exception exception)
+        {
+            NotificationAdded?.Invoke(
+                this,
+                new NotificationEntry(
+                    args.UserNotificationId,
+                    "(notificacao sem leitura completa)",
+                    "(app desconhecido)",
+                    $"{exception.GetType().Name}: {exception.Message}",
+                    DateTimeOffset.Now));
+        }
     }
 
     private static NotificationEntry ToEntry(UserNotification notification)

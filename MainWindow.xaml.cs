@@ -11,10 +11,9 @@ namespace WinNotificationLogger;
 
 public partial class MainWindow : Window
 {
-    private const int NotificationLimit = 15;
-
     private readonly MainViewModel _viewModel = new();
     private readonly NotificationListenerService _notificationService = new();
+    private readonly NotificationHistoryStore _historyStore = new();
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly List<NotificationEntry> _history = [];
 
@@ -30,6 +29,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        await LoadPersistedHistoryAsync();
         await RequestAccessAndRefreshAsync();
     }
 
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
 
             _notificationService.Start();
             await LoadInitialHistoryAsync();
-            _viewModel.Status = $"Monitorando notificacoes. Exibindo {_viewModel.Notifications.Count} de {NotificationLimit}.";
+            _viewModel.Status = $"Monitorando notificacoes. Historico persistente: {_viewModel.Notifications.Count}.";
         }
         catch (Exception exception)
         {
@@ -97,9 +97,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void NotificationService_NotificationAdded(object? sender, EventArgs e)
+    private async void NotificationService_NotificationAdded(object? sender, NotificationEntry notification)
     {
-        await Dispatcher.InvokeAsync(LoadInitialHistoryAsync);
+        var addTask = await Dispatcher.InvokeAsync(() => AddNotificationFromListenerAsync(notification));
+        await addTask;
     }
 
     private async Task LoadInitialHistoryAsync()
@@ -111,11 +112,18 @@ public partial class MainWindow : Window
 
         try
         {
-            var notifications = await _notificationService.GetActiveNotificationsAsync(NotificationLimit);
+            var notifications = await _notificationService.GetActiveNotificationsAsync();
+
+            var hasChanges = false;
 
             foreach (var notification in notifications.OrderBy(notification => notification.Timestamp))
             {
-                AddToHistory(notification);
+                hasChanges |= AddToHistoryInMemory(notification);
+            }
+
+            if (hasChanges)
+            {
+                await _historyStore.SaveAsync(_history);
             }
 
             RefreshVisibleHistory();
@@ -126,26 +134,62 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AddToHistory(NotificationEntry notification)
+    private async Task LoadPersistedHistoryAsync()
     {
-        if (_history.Any(item => item.Id == notification.Id))
+        var notifications = await _historyStore.LoadAsync();
+
+        foreach (var notification in notifications.OrderBy(notification => notification.Timestamp))
         {
-            return;
+            AddToHistoryInMemory(notification);
+        }
+
+        RefreshVisibleHistory();
+    }
+
+    private async Task<bool> AddToHistoryAsync(NotificationEntry notification)
+    {
+        if (!AddToHistoryInMemory(notification))
+        {
+            return false;
+        }
+
+        await _historyStore.SaveAsync(_history);
+        return true;
+    }
+
+    private async Task AddNotificationFromListenerAsync(NotificationEntry notification)
+    {
+        if (await AddToHistoryAsync(notification))
+        {
+            RefreshVisibleHistory();
+        }
+    }
+
+    private bool AddToHistoryInMemory(NotificationEntry notification)
+    {
+        if (_history.Any(item => IsSameNotification(item, notification)))
+        {
+            return false;
         }
 
         _history.Add(notification);
         _history.Sort((left, right) => right.Timestamp.CompareTo(left.Timestamp));
 
-        if (_history.Count > NotificationLimit)
-        {
-            _history.RemoveRange(NotificationLimit, _history.Count - NotificationLimit);
-        }
+        return true;
     }
 
     private void RefreshVisibleHistory()
     {
         ReplaceItems(_viewModel.Notifications, _history);
-        _viewModel.Status = $"Monitorando notificacoes. Historico em memoria: {_viewModel.Notifications.Count} de {NotificationLimit}.";
+        _viewModel.Status = $"Monitorando notificacoes. Historico persistente: {_viewModel.Notifications.Count}.";
+    }
+
+    private static bool IsSameNotification(NotificationEntry left, NotificationEntry right)
+    {
+        return left.Id == right.Id &&
+            left.Timestamp == right.Timestamp &&
+            left.AppName == right.AppName &&
+            left.Title == right.Title;
     }
 
     private static void ReplaceItems(ObservableCollection<NotificationEntry> target, IReadOnlyList<NotificationEntry> source)

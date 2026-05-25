@@ -40,7 +40,7 @@ Invoke-Native "certutil.exe" @("-addstore", "TrustedPeople", $certificatePath)
 Invoke-Native "certutil.exe" @("-addstore", "Root", $certificatePath)
 
 Write-Host "Instalando Win Notification Logger..."
-Add-AppxPackage -Path $packagePath -ForceUpdateFromAnyVersion
+Add-AppxPackage -Path $packagePath -ForceUpdateFromAnyVersion -ForceApplicationShutdown
 
 Write-Host ""
 Write-Host "Instalacao concluida."

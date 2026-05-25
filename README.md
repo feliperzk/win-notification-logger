@@ -47,9 +47,9 @@ A janela mostra:
 - aplicativo de origem;
 - horário;
 - conteúdo textual;
-- no máximo as últimas 15 notificações.
+- notificações capturadas localmente pelo app.
 
-Depois que uma notificação entra no app, ela permanece no histórico em memória mesmo se desaparecer da Central de Notificações do Windows. O histórico é apagado quando o app é fechado.
+Depois que uma notificação entra no app, ela permanece no histórico local mesmo se desaparecer da Central de Notificações do Windows ou se o app for fechado. O arquivo fica em `%LOCALAPPDATA%\WinNotificationLogger\notifications.json`.
 
 Use a opcao **Sempre visivel** para manter a janela acima das outras.
 
