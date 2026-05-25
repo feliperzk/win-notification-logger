@@ -46,8 +46,10 @@ A janela mostra:
 - título da notificação;
 - aplicativo de origem;
 - horário;
-- conteudo textual;
+- conteúdo textual;
 - no máximo as últimas 15 notificações.
+
+Depois que uma notificação entra no app, ela permanece no histórico em memória mesmo se desaparecer da Central de Notificações do Windows. O histórico é apagado quando o app é fechado.
 
 Use a opcao **Sempre visivel** para manter a janela acima das outras.
 

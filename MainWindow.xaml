@@ -40,7 +40,7 @@
                            FontSize="24"
                            FontWeight="SemiBold"
                            Foreground="#0F172A" />
-                <TextBlock Text="Ultimas 15 notificacoes capturadas em memoria"
+                <TextBlock Text="Historico em memoria das ultimas 15 notificacoes capturadas"
                            Margin="0,4,0,0"
                            Foreground="#64748B" />
             </StackPanel>

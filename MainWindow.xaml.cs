@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel = new();
     private readonly NotificationListenerService _notificationService = new();
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly List<NotificationEntry> _history = [];
 
     public MainWindow()
     {
@@ -24,7 +25,7 @@ public partial class MainWindow : Window
 
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
-        _notificationService.NotificationsChanged += NotificationService_NotificationsChanged;
+        _notificationService.NotificationAdded += NotificationService_NotificationAdded;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -82,7 +83,7 @@ public partial class MainWindow : Window
             }
 
             _notificationService.Start();
-            await RefreshNotificationsAsync();
+            await LoadInitialHistoryAsync();
             _viewModel.Status = $"Monitorando notificacoes. Exibindo {_viewModel.Notifications.Count} de {NotificationLimit}.";
         }
         catch (Exception exception)
@@ -96,12 +97,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void NotificationService_NotificationsChanged(object? sender, EventArgs e)
+    private async void NotificationService_NotificationAdded(object? sender, EventArgs e)
     {
-        await Dispatcher.InvokeAsync(RefreshNotificationsAsync);
+        await Dispatcher.InvokeAsync(LoadInitialHistoryAsync);
     }
 
-    private async Task RefreshNotificationsAsync()
+    private async Task LoadInitialHistoryAsync()
     {
         if (!await _refreshLock.WaitAsync(0))
         {
@@ -110,14 +111,41 @@ public partial class MainWindow : Window
 
         try
         {
-            var notifications = await _notificationService.GetLatestNotificationsAsync(NotificationLimit);
-            ReplaceItems(_viewModel.Notifications, notifications);
-            _viewModel.Status = $"Monitorando notificacoes. Exibindo {_viewModel.Notifications.Count} de {NotificationLimit}.";
+            var notifications = await _notificationService.GetActiveNotificationsAsync(NotificationLimit);
+
+            foreach (var notification in notifications.OrderBy(notification => notification.Timestamp))
+            {
+                AddToHistory(notification);
+            }
+
+            RefreshVisibleHistory();
         }
         finally
         {
             _refreshLock.Release();
         }
+    }
+
+    private void AddToHistory(NotificationEntry notification)
+    {
+        if (_history.Any(item => item.Id == notification.Id))
+        {
+            return;
+        }
+
+        _history.Add(notification);
+        _history.Sort((left, right) => right.Timestamp.CompareTo(left.Timestamp));
+
+        if (_history.Count > NotificationLimit)
+        {
+            _history.RemoveRange(NotificationLimit, _history.Count - NotificationLimit);
+        }
+    }
+
+    private void RefreshVisibleHistory()
+    {
+        ReplaceItems(_viewModel.Notifications, _history);
+        _viewModel.Status = $"Monitorando notificacoes. Historico em memoria: {_viewModel.Notifications.Count} de {NotificationLimit}.";
     }
 
     private static void ReplaceItems(ObservableCollection<NotificationEntry> target, IReadOnlyList<NotificationEntry> source)

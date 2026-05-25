@@ -1,5 +1,6 @@
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
+using WinNotificationLogger.Models;
 
 namespace WinNotificationLogger.Services;
 
@@ -8,7 +9,7 @@ public sealed class NotificationListenerService : IDisposable
     private readonly UserNotificationListener _listener = UserNotificationListener.Current;
     private bool _isListening;
 
-    public event EventHandler? NotificationsChanged;
+    public event EventHandler? NotificationAdded;
 
     public async Task<UserNotificationListenerAccessStatus> RequestAccessAsync()
     {
@@ -31,7 +32,7 @@ public sealed class NotificationListenerService : IDisposable
         _isListening = true;
     }
 
-    public async Task<IReadOnlyList<Models.NotificationEntry>> GetLatestNotificationsAsync(int limit)
+    public async Task<IReadOnlyList<NotificationEntry>> GetActiveNotificationsAsync(int limit)
     {
         var notifications = await _listener.GetNotificationsAsync(NotificationKinds.Toast);
 
@@ -44,13 +45,15 @@ public sealed class NotificationListenerService : IDisposable
 
     private void OnNotificationChanged(UserNotificationListener sender, UserNotificationChangedEventArgs args)
     {
-        if (args.ChangeKind is UserNotificationChangedKind.Added or UserNotificationChangedKind.Removed)
+        if (args.ChangeKind != UserNotificationChangedKind.Added)
         {
-            NotificationsChanged?.Invoke(this, EventArgs.Empty);
+            return;
         }
+
+        NotificationAdded?.Invoke(this, EventArgs.Empty);
     }
 
-    private static Models.NotificationEntry ToEntry(UserNotification notification)
+    private static NotificationEntry ToEntry(UserNotification notification)
     {
         var textElements = notification.Notification.Visual
             .GetBinding(KnownNotificationBindings.ToastGeneric)?
@@ -66,14 +69,15 @@ public sealed class NotificationListenerService : IDisposable
 
         var appName = notification.AppInfo?.DisplayInfo?.DisplayName;
 
-        return new Models.NotificationEntry(
+        return new NotificationEntry(
+            notification.Id,
             title,
             string.IsNullOrWhiteSpace(appName) ? "(app desconhecido)" : appName,
             body,
             notification.CreationTime);
     }
 
-    private static Models.NotificationEntry ToEntrySafely(UserNotification notification)
+    private static NotificationEntry ToEntrySafely(UserNotification notification)
     {
         try
         {
@@ -81,7 +85,8 @@ public sealed class NotificationListenerService : IDisposable
         }
         catch (Exception exception)
         {
-            return new Models.NotificationEntry(
+            return new NotificationEntry(
+                notification.Id,
                 "(notificacao sem leitura completa)",
                 "(app desconhecido)",
                 $"{exception.GetType().Name}: {exception.Message}",
